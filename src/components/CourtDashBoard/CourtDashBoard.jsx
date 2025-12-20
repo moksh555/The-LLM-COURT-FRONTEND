@@ -1,10 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import axiosClient from "../../api/axiosClient";
 import CourtRunMessage from "./messages/CourtRunMessage";
-import Sidebar from "./ChatDashboardComponents/Sidebar";
-import TopBar from "./ChatDashboardComponents/TopBar";
-import MessagesPanel from "./ChatDashboardComponents/MessagesPanel";
-import Composer from "./ChatDashboardComponents/Composer";
 
 import {
   cn,
