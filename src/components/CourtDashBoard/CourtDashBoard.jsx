@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import axiosClient from "../../api/axiosClient";
 import CourtRunMessage from "./messages/CourtRunMessage";
+import Sidebar from "./ChatDashboardComponents/Sidebar";
+import TopBar from "./ChatDashboardComponents/TopBar";
+import MessagesPanel from "./ChatDashboardComponents/MessagesPanel";
+import Composer from "./ChatDashboardComponents/Composer";
+
 import {
   cn,
   uid,
@@ -22,15 +27,17 @@ export default function CourtDashBoard() {
     );
   }, []);
   const [isDark, setIsDark] = useState(prefersDark);
-  const [user_id, setUser_Id] = useState("test-user-1");
+
   useEffect(() => {
     const root = document.documentElement;
     if (isDark) root.classList.add("dark");
     else root.classList.remove("dark");
   }, [isDark]);
 
+  const [user_id] = useState("test-user-1");
+
   const [chats, setChats] = useState(() => []);
-  const [activeId, setActiveId] = useState(() => chats[0]?.id || null);
+  const [activeId, setActiveId] = useState(null);
 
   const hydrateChatFromServer = (chatId, payload) => {
     const userMsg = {
@@ -112,10 +119,7 @@ export default function CourtDashBoard() {
 
   const selectChat = async (chatId) => {
     setActiveId(chatId);
-
-    // If chat is persisted (exists in DynamoDB), fetch details.
-    // If it's a brand-new local chat, this will 404; that's fine.
-    await loadChatById(chatId);
+    await loadChatById(chatId); // ok if 404 for new local chat
   };
 
   const loadChatHistory = async () => {
@@ -133,7 +137,7 @@ export default function CourtDashBoard() {
         id: h.case_id,
         title: h.case_title || "Untitled case",
         createdAt: h.case_created_at || "",
-        messages: [], // (optional) you can fetch full case transcript later from chat_table
+        messages: [],
       }));
 
       setChats(nextChats);
@@ -161,13 +165,6 @@ export default function CourtDashBoard() {
     setActiveId(c.id);
   };
 
-  // const clearActiveChat = () => {
-  //   if (!activeChat) return;
-  //   setChats((p) =>
-  //     p.map((c) => (c.id === activeChat.id ? { ...c, messages: [] } : c))
-  //   );
-  // };
-
   // Composer + send
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -177,7 +174,7 @@ export default function CourtDashBoard() {
 
   const hasMessages = (activeChat?.messages?.length || 0) > 0;
 
-  // autogrow textarea (max height 180px)
+  // autogrow textarea
   useEffect(() => {
     const el = taRef.current;
     if (!el) return;
@@ -194,10 +191,6 @@ export default function CourtDashBoard() {
     el.scrollTop = el.scrollHeight;
   }, [hasMessages, activeChat?.messages?.length]);
 
-  //   API call for chat message input
-
-  console.log(setUser_Id);
-
   const sendMessage = async () => {
     const text = input.trim();
     if (!text || isSending || !activeChat) return;
@@ -208,7 +201,6 @@ export default function CourtDashBoard() {
     const chatId = activeChat.id;
     const courtRequest = { case_id: chatId, case: text, user_id };
 
-    // Insert user msg + assistant streaming msg immediately
     const userMsg = { id: uid(), role: "user", text, ts: Date.now() };
     const assistantId = uid();
     const assistantMsg = {
@@ -244,10 +236,7 @@ export default function CourtDashBoard() {
           if (c.id !== chatId) return c;
           return {
             ...c,
-            messages: c.messages.map((m) => {
-              if (m.id !== assistantId) return m;
-              return fn(m);
-            }),
+            messages: c.messages.map((m) => (m.id === assistantId ? fn(m) : m)),
           };
         })
       );
@@ -260,14 +249,11 @@ export default function CourtDashBoard() {
       );
     };
 
-    // Handle each SSE event IMMEDIATELY
     const handleEventObject = (obj) => {
       const t = obj?.type;
       const data = obj?.data;
-
       if (!t) return;
 
-      // Title
       if (t === "court_title") {
         const title = obj?.data || null;
         if (title) setChatTitle(title);
@@ -275,7 +261,6 @@ export default function CourtDashBoard() {
         return;
       }
 
-      // Error
       if (t === "error") {
         updateAssistant((m) => ({
           ...m,
@@ -294,7 +279,6 @@ export default function CourtDashBoard() {
       const key = stageKeyFromType(t);
       if (!key) return;
 
-      // WAITING → show spinner + waiting text
       if (isWaitingType(t)) {
         updateAssistant((m) => ({
           ...m,
@@ -305,14 +289,12 @@ export default function CourtDashBoard() {
               status: "waiting",
               waitingText: t,
               error: "",
-              // keep blocks as-is (usually einmpty)
             },
           },
         }));
         return;
       }
 
-      // DONE → overwrite waiting text with results
       if (isDoneType(t)) {
         updateAssistant((m) => ({
           ...m,
@@ -327,10 +309,7 @@ export default function CourtDashBoard() {
             },
           },
         }));
-        return;
       }
-
-      // Other non-stage signals: show them in stage5 footer or ignore
     };
 
     try {
@@ -351,7 +330,6 @@ export default function CourtDashBoard() {
       if (!res.body)
         throw new Error("No response body (stream not available).");
 
-      // Robust SSE parse for your backend: "data: {json}\n\n"
       const reader = res.body.getReader();
       const decoder = new TextDecoder("utf-8");
       let buffer = "";
@@ -371,7 +349,7 @@ export default function CourtDashBoard() {
           const dataStr = dataLines.join("\n");
           try {
             const obj = JSON.parse(dataStr);
-            handleEventObject(obj); // render each event immediately
+            handleEventObject(obj);
           } catch (e) {
             console.error("Failed to parse SSE JSON:", e, dataStr);
           }
@@ -381,12 +359,10 @@ export default function CourtDashBoard() {
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
-
         buffer += decoder.decode(value, { stream: true });
         processBuffer();
       }
 
-      // flush tail
       if (buffer.trim()) {
         buffer += "\n\n";
         processBuffer();
@@ -410,7 +386,6 @@ export default function CourtDashBoard() {
   };
 
   const onKeyDown = (e) => {
-    // Ctrl/⌘ + Enter sends
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       sendMessage();
@@ -418,10 +393,10 @@ export default function CourtDashBoard() {
   };
 
   return (
-    <div className="h-screen w-full bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <div className="h-full grid grid-cols-1 md:grid-cols-[320px_1fr]">
-        {/* Sidebar */}
-        <aside className="h-full flex flex-col bg-white dark:bg-zinc-950">
+    <div className="h-screen w-screen overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <div className="h-full w-full flex">
+        {/* Sidebar (fixed width) */}
+        <aside className="w-[320px] shrink-0 h-full flex flex-col bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800">
           <div className="p-4 border-b border-zinc-200 dark:border-zinc-800">
             <button
               onClick={createNewChat}
@@ -435,7 +410,7 @@ export default function CourtDashBoard() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-none p-2">
             <div className="px-2 pt-2 pb-1 text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
               Chats
             </div>
@@ -468,10 +443,10 @@ export default function CourtDashBoard() {
           </div>
         </aside>
 
-        {/* Main */}
-        <div className="h-full flex flex-col border-l border-zinc-200 dark:border-zinc-800">
-          {/* Top bar */}
-          <header className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/70 backdrop-blur">
+        {/* Main column */}
+        <section className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+          {/* Top bar (always visible) */}
+          <header className="shrink-0 px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/70 backdrop-blur">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm text-zinc-500 dark:text-zinc-400">
@@ -482,160 +457,132 @@ export default function CourtDashBoard() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                {/* <button
-                  onClick={clearActiveChat}
-                  className={cn(
-                    "rounded-xl px-3 py-2 text-sm border transition",
-                    "border-zinc-200 hover:bg-zinc-50",
-                    "dark:border-zinc-800 dark:hover:bg-zinc-900"
-                  )}
-                  title="Clear messages (demo)"
-                >
-                  Clear
-                </button> */}
-
-                <button
-                  onClick={() => setIsDark((v) => !v)}
-                  className={cn(
-                    "rounded-xl px-3 py-2 text-sm border transition",
-                    "border-zinc-200 hover:bg-zinc-50",
-                    "dark:border-zinc-800 dark:hover:bg-zinc-900"
-                  )}
-                  title="Toggle theme"
-                >
-                  {isDark ? "Light" : "Dark"}
-                </button>
-              </div>
+              <button
+                onClick={() => setIsDark((v) => !v)}
+                className={cn(
+                  "rounded-xl px-3 py-2 text-sm border transition",
+                  "border-zinc-200 hover:bg-zinc-50",
+                  "dark:border-zinc-800 dark:hover:bg-zinc-900"
+                )}
+                title="Toggle theme"
+              >
+                {isDark ? "Light" : "Dark"}
+              </button>
             </div>
           </header>
 
-          {/* Chat area (center composer until first send, then dock) */}
-          <main className="flex-1 flex flex-col">
+          {/* Messages (the ONLY scroll area) */}
+          <div className="flex-1 min-h-0 overflow-hidden">
             <div
-              className={cn(
-                "flex-1 flex flex-col transition-all duration-500 ease-out",
-                hasMessages ? "justify-end" : "justify-center"
-              )}
+              ref={scrollerRef}
+              className="h-full overflow-y-auto overscroll-none px-4 pb-4"
             >
-              {/* Messages */}
-              <div
-                ref={scrollerRef}
-                className={cn(
-                  "px-4 overflow-y-auto transition-all duration-500 ease-out",
-                  hasMessages
-                    ? "opacity-100 max-h-[calc(100vh-220px)] pb-4"
-                    : "opacity-0 max-h-0 pointer-events-none"
-                )}
-              >
-                <div className="max-w-3xl mx-auto space-y-3 pt-4">
-                  {(activeChat?.messages || []).map((m) => {
-                    const isUser = m.role === "user";
-                    return (
-                      <div
-                        key={m.id}
-                        className={cn(
-                          "flex",
-                          isUser ? "justify-end" : "justify-start"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed border shadow-sm",
-                            isUser
-                              ? "bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100"
-                              : "bg-white text-zinc-900 border-zinc-200 dark:bg-zinc-950 dark:text-zinc-100 dark:border-zinc-800"
-                          )}
-                          style={{
-                            whiteSpace: "pre-wrap",
-                            wordBreak: "break-word",
-                          }}
-                        >
-                          {m.kind === "court_run" ? (
-                            <CourtRunMessage
-                              msg={m}
-                              extractContent={extractContent}
-                              extractReasoning={extractReasoning}
-                            />
-                          ) : (
-                            m.text
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Composer + Empty state */}
-              <div
-                className={cn(
-                  "w-full transition-all duration-500 ease-out",
-                  hasMessages ? "pb-4" : "pb-0"
-                )}
-              >
-                <div className="px-4">
-                  <div className="max-w-3xl mx-auto">
-                    {!hasMessages && (
-                      <div className="mb-5 text-center">
-                        <div className="text-2xl font-semibold tracking-tight">
-                          Court Dashboard
-                        </div>
-                        <div className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-                          Start a new case. After the first message, the
-                          composer docks to the bottom.
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="rounded-2xl border shadow-sm bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 transition-all duration-500 ease-out">
-                      <div className="p-3">
-                        <textarea
-                          ref={taRef}
-                          value={input}
-                          onChange={(e) => setInput(e.target.value)}
-                          onKeyDown={onKeyDown}
-                          placeholder="Describe the case facts, parties, and what you want decided…"
-                          className={cn(
-                            "w-full resize-none bg-transparent outline-none text-sm leading-relaxed",
-                            "placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
-                          )}
-                          rows={1}
-                        />
-
-                        <div className="mt-3 flex items-center justify-between gap-3">
-                          <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                            Ctrl/⌘ + Enter to send
-                          </div>
-
-                          <button
-                            onClick={sendMessage}
-                            disabled={!input.trim() || isSending}
-                            className={cn(
-                              "rounded-xl px-4 py-2 text-sm font-medium transition",
-                              !input.trim() || isSending
-                                ? "bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 cursor-not-allowed"
-                                : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-                            )}
-                          >
-                            {isSending ? "Sending…" : "Send"}
-                          </button>
-                        </div>
-                      </div>
+              <div className="max-w-3xl mx-auto">
+                {!hasMessages && (
+                  <div className="py-20 text-center">
+                    <div className="text-2xl font-semibold tracking-tight">
+                      Court Dashboard
                     </div>
-
-                    {!hasMessages && (
-                      <div className="mt-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                        Tip: Keep it structured—facts, timeline, claims, what
-                        you want decided.
-                      </div>
-                    )}
+                    <div className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+                      Start a new case. After the first message, the composer
+                      docks to the bottom.
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {hasMessages && (
+                  <div className="space-y-3 pt-4">
+                    {(activeChat?.messages || []).map((m) => {
+                      const isUser = m.role === "user";
+                      return (
+                        <div
+                          key={m.id}
+                          className={cn(
+                            "flex",
+                            isUser ? "justify-end" : "justify-start"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed border shadow-sm",
+                              isUser
+                                ? "bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100"
+                                : "bg-white text-zinc-900 border-zinc-200 dark:bg-zinc-950 dark:text-zinc-100 dark:border-zinc-800"
+                            )}
+                            style={{
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-word",
+                            }}
+                          >
+                            {m.kind === "court_run" ? (
+                              <CourtRunMessage
+                                msg={m}
+                                extractContent={extractContent}
+                                extractReasoning={extractReasoning}
+                              />
+                            ) : (
+                              m.text
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
-          </main>
-        </div>
+          </div>
+
+          {/* Composer (always visible) */}
+          <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+            <div className="px-4 py-4">
+              <div className="max-w-3xl mx-auto">
+                <div className="rounded-2xl border shadow-sm bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800">
+                  <div className="p-3">
+                    <textarea
+                      ref={taRef}
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={onKeyDown}
+                      placeholder="Describe the case facts, parties, and what you want decided…"
+                      className={cn(
+                        "w-full resize-none bg-transparent outline-none text-sm leading-relaxed",
+                        "placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
+                      )}
+                      rows={1}
+                    />
+
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Ctrl/⌘ + Enter to send
+                      </div>
+
+                      <button
+                        onClick={sendMessage}
+                        disabled={!input.trim() || isSending}
+                        className={cn(
+                          "rounded-xl px-4 py-2 text-sm font-medium transition",
+                          !input.trim() || isSending
+                            ? "bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 cursor-not-allowed"
+                            : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                        )}
+                      >
+                        {isSending ? "Sending…" : "Send"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {!hasMessages && (
+                  <div className="mt-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                    Tip: Keep it structured—facts, timeline, claims, what you
+                    want decided.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
