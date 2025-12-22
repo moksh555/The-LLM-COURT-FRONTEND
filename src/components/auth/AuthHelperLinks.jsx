@@ -1,14 +1,25 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { cn } from "../../utils/cn";
 
-export default function AuthHelperLinks({ variant }) {
+export default function AuthHelperLinks({ variant, tone = "dark" }) {
+  const isDark = tone === "dark";
+
   return (
-    <div className="mt-5 text-center text-sm text-black/60">
+    <div
+      className={cn(
+        "mt-5 text-center text-sm",
+        isDark ? "text-white/60" : "text-black/60"
+      )}
+    >
       {variant === "login" ? (
         <>
           No account yet?{" "}
           <Link
-            className="text-black underline underline-offset-4 hover:opacity-80"
+            className={cn(
+              "underline underline-offset-4 hover:opacity-85",
+              isDark ? "text-white" : "text-black"
+            )}
             to="/register"
           >
             Create one
@@ -18,7 +29,10 @@ export default function AuthHelperLinks({ variant }) {
         <>
           Already have an account?{" "}
           <Link
-            className="text-black underline underline-offset-4 hover:opacity-80"
+            className={cn(
+              "underline underline-offset-4 hover:opacity-85",
+              isDark ? "text-white" : "text-black"
+            )}
             to="/login"
           >
             Back to login

@@ -3,7 +3,16 @@ import { cn } from "../../utils/cn";
 
 function safePretty(v) {
   try {
-    return JSON.stringify(v, null, 2);
+    return JSON.stringify(
+      {
+        first_name: v?.first_name,
+        last_name: v?.last_name,
+        email: v?.email,
+        date_of_birth: v?.date_of_birth,
+      },
+      null,
+      2
+    );
   } catch {
     return String(v);
   }
@@ -53,7 +62,7 @@ export default function ProfileModal({ isDark, open, onClose, user }) {
                 isDark ? "text-white/55" : "text-black/55"
               )}
             >
-              Your account details from <code>/court/user/information/me</code>
+              Your account details.
             </div>
           </div>
 

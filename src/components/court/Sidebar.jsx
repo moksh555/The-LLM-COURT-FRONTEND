@@ -100,7 +100,7 @@ export default function Sidebar({
       <div
         className={cn("text-xs", isDark ? "text-white/40" : "text-black/40")}
       >
-        Tip: each new chat accepts one prompt (your “one input per chat” rule).
+        Tip: each new chat accepts one prompt.
       </div>
     </aside>
   );

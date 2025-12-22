@@ -5,6 +5,7 @@ import AuthLayout from "../../../components/auth/AuthLayout";
 import AuthCard from "../../../components/auth/AuthCard";
 import AuthHeader from "../../../components/auth/AuthHeader";
 import AuthTextField from "../../../components/auth/AuthTextField";
+import AuthDOBField from "../../../components/auth/AuthDOBField";
 import AuthButton from "../../../components/auth/AuthButton";
 import AuthHelperLinks from "../../../components/auth/AuthHelperLinks";
 import AuthError from "../../../components/auth/AuthError";
@@ -27,7 +28,7 @@ export default function RegisterPage() {
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [dob, setDob] = useState(""); // YYYY-MM-DD from <input type="date" />
+  const [dob, setDob] = useState(""); // "YYYY-MM-DD"
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,10 +45,12 @@ export default function RegisterPage() {
       setErrorMsg("First name and last name are required.");
       return;
     }
+    // dob must be full yyyy-mm-dd (length 10)
     if (!dob) {
       setErrorMsg("Date of birth is required.");
       return;
     }
+
     if (!email.trim() || !password) {
       setErrorMsg("Email and password are required.");
       return;
@@ -112,12 +115,9 @@ export default function RegisterPage() {
             />
           </div>
 
-          <AuthTextField
+          <AuthDOBField
             label="Date of birth"
-            type="date"
-            value={dob}
-            onChange={(e) => setDob(e.target.value)}
-            autoComplete="bday"
+            onChange={setDob}
             disabled={isLoading}
           />
 
@@ -141,13 +141,15 @@ export default function RegisterPage() {
             disabled={isLoading}
           />
 
-          <p className="text-xs text-black/55 -mt-2">
+          {/* Make this not “black-text-only” so it works on matte dark too */}
+          <p className="text-xs text-white/55 -mt-2">
             Must be at least{" "}
-            <span className="font-medium text-black/70">8 characters</span> and
-            include <span className="font-medium text-black/70">uppercase</span>
-            , <span className="font-medium text-black/70">lowercase</span>, and
-            a <span className="font-medium text-black/70">number</span>.
+            <span className="font-medium text-white/75">8 characters</span> and
+            include <span className="font-medium text-white/75">uppercase</span>
+            , <span className="font-medium text-white/75">lowercase</span>, and
+            a <span className="font-medium text-white/75">number</span>.
           </p>
+
           <AuthTextField
             label="Confirm password"
             type="password"
