@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
+import GoogleOAuthButton from "../../../components/auth/GoogleOAuthButton";
 import AuthLayout from "../../../components/auth/AuthLayout";
 import AuthCard from "../../../components/auth/AuthCard";
 import AuthHeader from "../../../components/auth/AuthHeader";
@@ -164,7 +164,7 @@ export default function RegisterPage() {
             Create account
           </AuthButton>
         </form>
-
+        <GoogleOAuthButton disabled={isLoading} label="Sign up with Google" />
         <AuthHelperLinks variant="register" />
       </AuthCard>
     </AuthLayout>

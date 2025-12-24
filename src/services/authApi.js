@@ -35,6 +35,10 @@ export async function login({ email, password }) {
   });
 }
 
+export function startGoogleOAuth() {
+  window.location.assign(`${BASE_URL}/auth/google/login`);
+}
+
 export async function register({
   email,
   password,

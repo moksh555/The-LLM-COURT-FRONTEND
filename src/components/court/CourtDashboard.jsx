@@ -11,6 +11,7 @@ import Sidebar from "./Sidebar";
 import ChatArea from "./ChatArea";
 import Composer from "./Composer";
 import ProfileModal from "./ProfileModal";
+import { logout as logoutApi } from "../../services/authApi"; // adjust path
 import { getChatById, getMe } from "../../services/courtApi";
 
 export default function CourtDashboard() {
@@ -54,13 +55,8 @@ export default function CourtDashboard() {
 
   async function logout() {
     try {
-      // call your backend logout endpoint
-      await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
+      await logoutApi(); // uses request(...), already has credentials: "include"
     } finally {
-      // simplest behavior for now: kick back to login
       window.location.href = "/login";
     }
   }

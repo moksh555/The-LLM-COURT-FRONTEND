@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import AuthPage from "../../../components/auth/AuthPage";
 import AuthTextField from "../../../components/auth/AuthTextField";
 import AuthButton from "../../../components/auth/AuthButton";
-
+import GoogleOAuthButton from "../../../components/auth/GoogleOAuthButton";
 import { login, me } from "../../../services/authApi";
 
 export default function LoginPage() {
@@ -71,6 +71,7 @@ export default function LoginPage() {
       <AuthButton tone="dark" type="submit" isLoading={isLoading}>
         Sign in
       </AuthButton>
+      <GoogleOAuthButton tone="dark" disabled={isLoading} />
     </AuthPage>
   );
 }
