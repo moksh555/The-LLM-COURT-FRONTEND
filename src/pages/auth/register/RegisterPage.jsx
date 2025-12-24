@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+
 import GoogleOAuthButton from "../../../components/auth/GoogleOAuthButton";
 import AuthLayout from "../../../components/auth/AuthLayout";
 import AuthCard from "../../../components/auth/AuthCard";
@@ -45,7 +46,7 @@ export default function RegisterPage() {
       setErrorMsg("First name and last name are required.");
       return;
     }
-    // dob must be full yyyy-mm-dd (length 10)
+
     if (!dob) {
       setErrorMsg("Date of birth is required.");
       return;
@@ -61,6 +62,7 @@ export default function RegisterPage() {
       setErrorMsg(pwErr);
       return;
     }
+
     if (password !== confirmPassword) {
       setErrorMsg("Passwords do not match.");
       return;
@@ -87,86 +89,100 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout>
-      <AuthCard>
-        <AuthHeader
-          title="Create your account"
-          subtitle="Start new cases, save transcripts, and revisit verdicts."
-        />
+      {/* Wrapper so we can place a button INSIDE the card area */}
+      <div className="relative">
+        {/* Top-right Home button (inside the card area) */}
+        <div className="absolute right-4 top-4 z-10">
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white hover:bg-white/10 transition"
+          >
+            Home
+          </Link>
+        </div>
 
-        <AuthError message={errorMsg} />
+        <AuthCard>
+          <AuthHeader
+            title="Create your account"
+            subtitle="Start new cases, save transcripts, and revisit verdicts."
+          />
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <AuthTextField
-              label="First name"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              placeholder="John"
-              autoComplete="given-name"
+          <AuthError message={errorMsg} />
+
+          <form onSubmit={onSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <AuthTextField
+                label="First name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="John"
+                autoComplete="given-name"
+                disabled={isLoading}
+              />
+              <AuthTextField
+                label="Last name"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Doe"
+                autoComplete="family-name"
+                disabled={isLoading}
+              />
+            </div>
+
+            <AuthDOBField
+              label="Date of birth"
+              onChange={setDob}
               disabled={isLoading}
             />
+
             <AuthTextField
-              label="Last name"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              placeholder="Doe"
-              autoComplete="family-name"
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@domain.com"
+              autoComplete="email"
               disabled={isLoading}
             />
-          </div>
 
-          <AuthDOBField
-            label="Date of birth"
-            onChange={setDob}
-            disabled={isLoading}
-          />
+            <AuthTextField
+              label="Password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Create a password"
+              autoComplete="new-password"
+              disabled={isLoading}
+            />
 
-          <AuthTextField
-            label="Email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@domain.com"
-            autoComplete="email"
-            disabled={isLoading}
-          />
+            <p className="text-xs text-white/55 -mt-2">
+              Must be at least{" "}
+              <span className="font-medium text-white/75">8 characters</span>{" "}
+              and include{" "}
+              <span className="font-medium text-white/75">uppercase</span>,{" "}
+              <span className="font-medium text-white/75">lowercase</span>, and
+              a <span className="font-medium text-white/75">number</span>.
+            </p>
 
-          <AuthTextField
-            label="Password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Create a password"
-            autoComplete="new-password"
-            disabled={isLoading}
-          />
+            <AuthTextField
+              label="Confirm password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter your password"
+              autoComplete="new-password"
+              disabled={isLoading}
+            />
 
-          {/* Make this not “black-text-only” so it works on matte dark too */}
-          <p className="text-xs text-white/55 -mt-2">
-            Must be at least{" "}
-            <span className="font-medium text-white/75">8 characters</span> and
-            include <span className="font-medium text-white/75">uppercase</span>
-            , <span className="font-medium text-white/75">lowercase</span>, and
-            a <span className="font-medium text-white/75">number</span>.
-          </p>
+            <AuthButton type="submit" isLoading={isLoading}>
+              Create account
+            </AuthButton>
+          </form>
 
-          <AuthTextField
-            label="Confirm password"
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Re-enter your password"
-            autoComplete="new-password"
-            disabled={isLoading}
-          />
-
-          <AuthButton type="submit" isLoading={isLoading}>
-            Create account
-          </AuthButton>
-        </form>
-        <GoogleOAuthButton disabled={isLoading} label="Sign up with Google" />
-        <AuthHelperLinks variant="register" />
-      </AuthCard>
+          <GoogleOAuthButton disabled={isLoading} label="Sign up with Google" />
+          <AuthHelperLinks variant="register" />
+        </AuthCard>
+      </div>
     </AuthLayout>
   );
 }

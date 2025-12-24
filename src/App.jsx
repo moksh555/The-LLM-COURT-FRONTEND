@@ -5,14 +5,13 @@ import LoginPage from "./pages/auth/login/LoginPage";
 import RegisterPage from "./pages/auth/register/RegisterPage";
 
 import RequireAuth from "./components/auth/RequireAuth";
-
-// ✅ NEW dashboard location
 import CourtDashboard from "./components/court/CourtDashboard";
+import LandingPage from "./pages/LandingPage/LandingPage";
 
 const App = () => {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<LandingPage />} />
 
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
